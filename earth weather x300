@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a13">
+  <title>Earth — планета в фокусе</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080a13;
+      --panel: #111421;
+      --line: rgba(160,170,220,.14);
+      --text: #f3f4ff;
+      --muted: #8990a9;
+      --purple: #a783ff;
+      --cyan: #61deff;
+      --green: #6bf0bd;
+      --orange: #ffb36d;
+      --red: #ff6c87;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: Georgia, "Times New Roman", serif !important;
+      font-style: italic !important;
+    }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% -25%, rgba(102,66,201,.17), transparent 48%),
+        var(--bg);
+    }
+
+    button, input { color: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      width: min(1500px, 100%);
+      margin: 0 auto;
+      padding: 22px clamp(14px, 3vw, 40px) 32px;
+    }
+
+    .topbar, .brand, .top-right, .live-label, .hero, .panel-head,
+    .place-row, .search-row, .footer {
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar, .panel-head, .footer {
+      justify-content: space-between;
+    }
+
+    .topbar {
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand { gap: 11px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 39px;
+      height: 39px;
+      border: 1px solid rgba(167,131,255,.45);
+      border-radius: 13px;
+      color: var(--purple);
+      background: rgba(167,131,255,.09);
+      font-size: 20px;
+    }
+    .brand-name { font-size: 15px; font-weight: bold; letter-spacing: .15em; }
+    .brand-sub, .utc-clock, .eyebrow, .section-kicker, .globe-hint,
+    .globe-caption, .status-pill, .stat-label, .event-tag, .footer {
+      font-family: Georgia, "Times New Roman", serif !important;
+      font-style: italic !important;
+    }
+    .brand-sub { margin-top: 3px; color: var(--muted); font-size: 9px; letter-spacing: .12em; }
+    .top-right { gap: 14px; }
+    .live-label { gap: 8px; color: #b4bdd2; font-size: 10px; }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse { 50% { opacity: .35; } }
+    .utc-clock { color: var(--muted); font-size: 10px; }
+
+    .icon-btn, .soft-btn, .filter-btn, .locate-btn, .map-control {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      transition: .2s;
+    }
+    .icon-btn:hover, .soft-btn:hover, .filter-btn:hover, .locate-btn:hover, .map-control:hover {
+      border-color: rgba(167,131,255,.6);
+      background: rgba(167,131,255,.12);
+    }
+    .icon-btn { width: 36px; height: 36px; border-radius: 11px; }
+
+    .hero {
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 18px;
+      padding: 27px 0 20px;
+    }
+    .eyebrow { color: var(--purple); font-size: 10px; letter-spacing: .18em; }
+    h1 {
+      margin: 8px 0 6px;
+      font-size: clamp(27px, 4vw, 39px);
+      font-weight: normal;
+      line-height: 1.12;
+    }
+    .hero p { max-width: 570px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .demo-note {
+      max-width: 310px;
+      padding: 9px 12px;
+      border: 1px solid rgba(255,179,109,.2);
+      border-radius: 10px;
+      color: #d5b18d;
+      background: rgba(255,179,109,.055);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(280px, .8fr);
+      gap: 14px;
+    }
+    .left-column, .right-column { min-width: 0; }
+    .right-column { display: flex; flex-direction: column; gap: 14px; }
+
+    .panel {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: linear-gradient(145deg, rgba(19,22,36,.97), rgba(12,15,26,.98));
+      box-shadow: 0 18px 50px rgba(0,0,0,.18);
+    }
+    .panel-head { gap: 12px; padding: 16px 17px 12px; }
+    .section-title { font-size: 13px; font-weight: bold; }
+    .section-kicker { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .status-pill {
+      padding: 6px 9px;
+      border: 1px solid rgba(107,240,189,.2);
+      border-radius: 20px;
+      color: var(--green);
+      background: rgba(107,240,189,.06);
+      font-size: 9px;
+      white-space: nowrap;
+    }
+
+    .globe-wrap {
+      position: relative;
+      display: grid;
+      place-items: center;
+      height: clamp(270px, 35vw, 410px);
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 55%, rgba(67,76,180,.2), transparent 42%),
+        radial-gradient(ellipse at 50% 100%, rgba(110,65,180,.1), transparent 55%);
+    }
+    #globe { width: min(410px, 90vw); height: min(410px, 90vw); max-height: 100%; cursor: grab; }
+    #globe:active { cursor: grabbing; }
+    .globe-caption { position: absolute; top: 17px; left: 18px; color: #aeb4cc88; font-size: 9px; }
+    .globe-hint { position: absolute; bottom: 13px; left: 17px; color: #777e94; font-size: 9px; pointer-events: none; }
+    .globe-actions { position: absolute; right: 14px; bottom: 10px; display: flex; gap: 7px; }
+    .soft-btn { padding: 7px 10px; border-radius: 9px; color: #c3c8db; font-size: 10px; }
+
+    .map-box { position: relative; height: 330px; background: #171b2a; }
+    #map { width: 100%; height: 100%; background: #171b2a; }
+    .map-tools {
+      position: absolute;
+      z-index: 500;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .map-control {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(13,16,27,.93);
+      font-size: 16px;
+    }
+
+    /* Вспомогательная схема мира на случай, если картографические серверы недоступны */
+    .map-fallback {
+      position: absolute;
+      z-index: 300;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      padding: 25px;
+      color: #d8d3ef;
+      text-align: center;
+      background:
+        radial-gradient(ellipse at center, rgba(78,74,139,.24), transparent 65%),
+        #101523;
+      pointer-events: none;
+    }
+    .map-fallback.visible { display: flex; }
+    .fallback-world {
+      width: min(440px, 95%);
+      height: auto;
+      filter: drop-shadow(0 0 18px rgba(114,139,255,.16));
+    }
+    .fallback-message { max-width: 350px; color: #aeb5ca; font-size: 11px; line-height: 1.5; }
+
+    .leaflet-container { background: #171b2a; }
+    .leaflet-control-attribution {
+      color: #c1c5d2 !important;
+      background: rgba(7,9,16,.75) !important;
+      font-size: 9px !important;
+    }
+    .leaflet-control-attribution a { color: #c2aaff !important; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { color: #f3f4ff; background: #171b2a; }
+    .leaflet-popup-content { font-size: 12px; line-height: 1.5; }
+
+    .map-legend {
+      position: absolute;
+      z-index: 450;
+      bottom: 13px;
+      left: 13px;
+      display: flex;
+      gap: 9px;
+      padding: 8px 10px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 9px;
+      color: #d0d3df;
+      background: rgba(9,11,19,.88);
+      font-size: 9px;
+      pointer-events: none;
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    .weather-body { padding: 0 17px 17px; }
+    .search-row { gap: 7px; margin: 1px 0 14px; }
+    .search {
+      min-width: 0;
+      flex: 1;
+      padding: 9px 11px;
+      outline: none;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--text);
+      background: rgba(255,255,255,.03);
+      font-size: 11px;
+    }
+    .search:focus { border-color: rgba(167,131,255,.6); }
+    .search::placeholder { color: #858ba0; }
+    .locate-btn { padding: 0 11px; border-radius: 9px; color: var(--purple); font-size: 15px; }
+    .place-row { justify-content: space-between; gap: 12px; }
+    .place-name { font-size: 15px; font-weight: bold; }
+    .place-country { margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .weather-icon { font-size: 29px; }
+    .temperature { margin-top: 10px; font-size: 42px; line-height: 1; }
+    .condition { margin-top: 7px; color: #b9bfd0; font-size: 11px; }
+    .weather-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; margin-top: 15px; }
+    .stat { padding: 9px 8px; border: 1px solid rgba(255,255,255,.07); border-radius: 10px; background: rgba(255,255,255,.02); }
+    .stat-label { color: var(--muted); font-size: 9px; }
+    .stat-value { margin-top: 5px; color: #e5e8f4; font-size: 11px; font-weight: bold; }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 17px 14px; }
+    .filter-btn { padding: 7px 10px; border-radius: 20px; color: #b7bbca; font-size: 10px; }
+    .filter-btn.active { color: #e5dcff; border-color: rgba(167,131,255,.5); background: rgba(167,131,255,.14); }
+    .events-list { display: flex; flex-direction: column; }
+    .event {
+      display: grid;
+      grid-template-columns: 32px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 17px;
+      border-top: 1px solid rgba(255,255,255,.06);
+      cursor: pointer;
+    }
+    .event:hover { background: rgba(255,255,255,.035); }
+    .event-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 15px; }
+    .event-name { font-size: 11px; font-weight: bold; }
+    .event-place { margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .event-tag { padding: 4px 7px; border-radius: 6px; color: #c0c5d5; background: rgba(255,255,255,.06); font-size: 9px; }
+    .empty-state { padding: 18px; color: var(--muted); text-align: center; font-size: 11px; }
+
+    .footer { gap: 12px; padding: 19px 2px 0; color: #858ba0; font-size: 9px; }
+    .footer a { color: #b9a1ee; text-decoration: none; }
+    .toast {
+      position: fixed;
+      z-index: 2000;
+      left: 50%;
+      bottom: 22px;
+      max-width: calc(100vw - 24px);
+      transform: translate(-50%, 20px);
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: #e8e8f3;
+      background: #191d2b;
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: .25s;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    @media (max-width: 850px) {
+      .dashboard { grid-template-columns: 1fr; }
+      .right-column { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+      .events-panel { grid-column: 1 / -1; }
+      .hero { align-items: flex-start; flex-direction: column; }
+      .demo-note { max-width: 100%; }
+      .map-box { height: 310px; }
+    }
+    @media (max-width: 560px) {
+      .app { padding: 14px 12px 24px; }
+      .topbar { padding-bottom: 15px; }
+      .utc-clock { display: none; }
+      .hero { padding-top: 21px; }
+      .hero p { font-size: 12px; }
+      .globe-wrap { height: 290px; }
+      #globe { width: 320px; height: 320px; }
+      .right-column { display: flex; }
+      .map-box { height: 270px; }
+      .footer { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">◉</div>
+        <div>
+          <div class="brand-name">EARTH</div>
+          <div class="brand-sub">ПЛАНЕТА В ФОКУСЕ</div>
+        </div>
+      </div>
+      <div class="top-right">
+        <div class="live-label"><span class="live-dot"></span>МОНИТОРИНГ</div>
+        <div class="utc-clock" id="clock">UTC --:--:--</div>
+        <button class="icon-btn" id="soundBtn" title="Звук интерфейса" aria-label="Переключить звук">♪</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">ОБЗОР ПЛАНЕТЫ · МИССИЯ 001</div>
+        <h1>Одна планета. Миллионы историй.</h1>
+        <p>Исследуй Землю, смотри карту и изучай демонстрационные данные о погоде и природных явлениях.</p>
+      </div>
+      <div class="demo-note">◈ Погода и природные явления показаны как демонстрационный пример.</div>
+    </section>
+
+    <div class="dashboard">
+      <div class="left-column">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="section-title">Планета Земля</div>
+              <div class="section-kicker">3D · ВРАЩАЙ И ИССЛЕДУЙ</div>
+            </div>
+            <div class="status-pill">● СИСТЕМА АКТИВНА</div>
+          </div>
+          <div class="globe-wrap">
+            <div class="globe-caption">EARTH OBSERVATION SYSTEM</div>
+            <div id="globe"></div>
+            <div class="globe-hint">ПЕРЕТАЩИ, ЧТОБЫ ВРАЩАТЬ · КОЛЁСИКО — МАСШТАБ</div>
+            <div class="globe-actions">
+              <button class="soft-btn" id="spinBtn">Ⅱ Пауза</button>
+              <button class="soft-btn" id="resetGlobeBtn">↺ Сброс</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" style="margin-top:14px">
+          <div class="panel-head">
+            <div>
+              <div class="section-title">Интерактивная карта</div>
+              <div class="section-kicker">НАЖМИ НА МЕТКУ ИЛИ ВЫБЕРИ СОБЫТИЕ</div>
+            </div>
+            <button class="soft-btn" id="worldBtn">Весь мир ⤢</button>
+          </div>
+          <div class="map-box">
+            <div id="map"></div>
+
+            <div class="map-fallback" id="mapFallback">
+              <svg class="fallback-world" viewBox="0 0 600 300" role="img" aria-label="Схематичная карта мира">
+                <g fill="#273454" stroke="#7187bd" stroke-width="2">
+                  <path d="M38 79 61 54 97 47 119 33 149 43 166 62 159 82 143 88 137 106 119 114 109 137 91 147 78 133 62 130 51 111 36 105Z"/>
+                  <path d="M130 145 153 151 170 174 167 199 153 222 147 250 132 270 121 248 125 222 115 200 119 179Z"/>
+                  <path d="m230 67 22-17 34 4 20 15-5 18-24 8-18 18-22-7-14-19Z"/>
+                  <path d="m282 110 27-15 34 5 23 19 7 31-17 28-9 38-20 32-17-12-4-35-18-18-10-34-17-17Z"/>
+                  <path d="m306 58 30-20 55-7 44 16 30 0 35 21-11 24-30 2-18 16-33-5-19 15-34-9-13-21-31-3Z"/>
+                  <path d="m436 177 29-13 32 8 16 21-12 17-26 3-28-12Z"/>
+                  <path d="m515 226 14-7 15 10-4 14-17 2Z"/>
+                  <path d="m200 43 8-8 12 5-2 10-11 3Z"/>
+                  <path d="m383 232 10-4 8 8-5 11-11-3Z"/>
+                </g>
+                <g fill="#ff6c87"><circle cx="205" cy="102" r="6"/></g>
+                <g fill="#a783ff"><circle cx="184" cy="96" r="6"/></g>
+                <g fill="#61deff"><circle cx="486" cy="89" r="6"/></g>
+              </svg>
+              <div class="fallback-message" id="fallbackMessage">
+                Карта-схема показана, потому что картографические плитки не загрузились.
+                Проверь подключение к интернету или попробуй открыть страницу в другом браузере.
+              </div>
+            </div>
+
+            <div class="map-tools">
+              <button class="map-control" id="zoomIn" aria-label="Увеличить карту">＋</button>
+              <button class="map-control" id="zoomOut" aria-label="Уменьшить карту">−</button>
+              <button class="map-control" id="mapHome" aria-label="Показать весь мир">⌂</button>
+            </div>
+            <div class="map-legend">
+              <span class="legend-item"><i class="legend-dot" style="background:#ff6c87"></i>Шторм</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#a783ff"></i>Торнадо</span>
+              <span class="legend-item"><i class="legend-dot" style="background:#61deff"></i>Цунами</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="right-column">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="section-title">Погода сейчас</div>
+              <div class="section-kicker">ДЕМО-ДАННЫЕ</div>
+            </div>
+            <div class="status-pill" style="color:var(--cyan);border-color:rgba(97,222,255,.2)">◈ ОБЗОР</div>
+          </div>
+          <div class="weather-body">
+            <form class="search-row" id="searchForm">
+              <input class="search" id="citySearch" placeholder="Найти город..." autocomplete="off">
+              <button class="locate-btn" type="submit" title="Найти город">⌕</button>
+              <button class="locate-btn" type="button" id="geoBtn" title="Моё местоположение">◎</button>
+            </form>
+            <div class="place-row">
+              <div>
+                <div class="place-name" id="weatherCity">Астана</div>
+                <div class="place-country" id="weatherCountry">Казахстан · 51.17° N, 71.43° E</div>
+              </div>
+              <div class="weather-icon" id="weatherIcon">🌤️</div>
+            </div>
+            <div class="temperature" id="temperature">−2°</div>
+            <div class="condition" id="condition">Переменная облачность</div>
+            <div class="weather-stats">
+              <div class="stat"><div class="stat-label">ВЕТЕР</div><div class="stat-value" id="wind">12 км/ч</div></div>
+              <div class="stat"><div class="stat-label">ВЛАЖНОСТЬ</div><div class="stat-value" id="humidity">48%</div></div>
+              <div class="stat"><div class="stat-label">ОЩУЩАЕТСЯ</div><div class="stat-value" id="feels">−5°</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel events-panel">
+          <div class="panel-head">
+            <div>
+              <div class="section-title">Природные явления</div>
+              <div class="section-kicker">ДЕМО-МЕТКИ · НАЖМИ ДЛЯ ПЕРЕХОДА</div>
+            </div>
+            <span class="section-kicker" id="eventCount">03</span>
+          </div>
+          <div class="filters">
+            <button class="filter-btn active" data-filter="all">Все</button>
+            <button class="filter-btn" data-filter="storm">⛈ Штормы</button>
+            <button class="filter-btn" data-filter="tornado">🌀 Торнадо</button>
+            <button class="filter-btn" data-filter="tsunami">🌊 Цунами</button>
+          </div>
+          <div class="events-list" id="eventsList"></div>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="footer">
+      <span>EARTH · ДЕМО-ИНТЕРФЕЙС · НЕ ЯВЛЯЕТСЯ ЭКСТРЕННЫМ ОПОВЕЩЕНИЕМ</span>
+      <span>Карта: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></span>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/globe.gl@2.32.1/dist/globe.gl.min.js"></script>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    const locations = {
+      "астана": { name:"Астана", country:"Казахстан", lat:51.17, lng:71.43, temp:-2, icon:"🌤️", condition:"Переменная облачность", wind:12, humidity:48, feels:-5 },
+      "алматы": { name:"Алматы", country:"Казахстан", lat:43.24, lng:76.95, temp:8, icon:"☀️", condition:"Ясно", wind:7, humidity:42, feels:7 },
+      "москва": { name:"Москва", country:"Россия", lat:55.75, lng:37.62, temp:4, icon:"☁️", condition:"Облачно", wind:14, humidity:65, feels:1 },
+      "лондон": { name:"Лондон", country:"Великобритания", lat:51.51, lng:-0.12, temp:11, icon:"🌦️", condition:"Кратковременный дождь", wind:18, humidity:76, feels:9 },
+      "токио": { name:"Токио", country:"Япония", lat:35.68, lng:139.69, temp:16, icon:"🌤️", condition:"Небольшая облачность", wind:9, humidity:54, feels:16 },
+      "нью-йорк": { name:"Нью-Йорк", country:"США", lat:40.71, lng:-74.01, temp:13, icon:"🌧️", condition:"Небольшой дождь", wind:21, humidity:69, feels:11 },
+      "нью йорк": { name:"Нью-Йорк", country:"США", lat:40.71, lng:-74.01, temp:13, icon:"🌧️", condition:"Небольшой дождь", wind:21, humidity:69, feels:11 },
+      "рио-де-жанейро": { name:"Рио-де-Жанейро", country:"Бразилия", lat:-22.91, lng:-43.17, temp:27, icon:"☀️", condition:"Солнечно", wind:11, humidity:67, feels:29 },
+      "сидней": { name:"Сидней", country:"Австралия", lat:-33.87, lng:151.21, temp:22, icon:"🌤️", condition:"Переменная облачность", wind:16, humidity:58, feels:22 },
+      "дубай": { name:"Дубай", country:"ОАЭ", lat:25.20, lng:55.27, temp:31, icon:"☀️", condition:"Ясно и солнечно", wind:10, humidity:38, feels:32 }
+    };
+
+    const events = [
+      { type:"storm", icon:"⛈️", label:"Шторм", place:"Атлантический океан · Бермуды", city:"Бермуды", country:"Атлантический океан", lat:30.1, lng:-68.2, severity:"Умеренный", weather:"Дождь и ветер", temp:24 },
+      { type:"tornado", icon:"🌀", label:"Торнадо", place:"Оклахома-Сити · США", city:"Оклахома-Сити", country:"США", lat:35.47, lng:-97.52, severity:"Наблюдение", weather:"Облачно", temp:19 },
+      { type:"tsunami", icon:"🌊", label:"Цунами", place:"Тихий океан · Япония", city:"Сендай", country:"Япония", lat:38.27, lng:141, severity:"Демо-метка", weather:"Переменная облачность", temp:16 }
+    ];
+
+    let selectedFilter = "all";
+    let map;
+    let markerLayer;
+    let globe;
+    let spinning = true;
+    let soundOn = false;
+    let toastTimer;
+    let tileErrorCount = 0;
+    let currentTileProvider = 0;
+
+    function showToast(message) {
+      const toast = $("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function updateClock() {
+      $("clock").textContent = "UTC " + new Date().toISOString().slice(11, 19);
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function setWeather(location) {
+      $("weatherCity").textContent = location.name;
+      $("weatherCountry").textContent =
+        `${location.country} · ${Math.abs(location.lat).toFixed(2)}° ${location.lat >= 0 ? "N" : "S"}, ${Math.abs(location.lng).toFixed(2)}° ${location.lng >= 0 ? "E" : "W"}`;
+      $("temperature").textContent = `${location.temp > 0 ? "+" : ""}${location.temp}°`;
+      $("weatherIcon").textContent = location.icon;
+      $("condition").textContent = location.condition;
+      $("wind").textContent = `${location.wind} км/ч`;
+      $("humidity").textContent = `${location.humidity}%`;
+      $("feels").textContent = `${location.feels > 0 ? "+" : ""}${location.feels}°`;
+      if (map) map.flyTo([location.lat, location.lng], Math.max(map.getZoom(), 5), { duration: 1 });
+    }
+
+    function focusEvent(event) {
+      map.flyTo([event.lat, event.lng], 5, { duration: 1.1 });
+      setWeather({
+        name:event.city,
+        country:event.country,
+        lat:event.lat,
+        lng:event.lng,
+        temp:event.temp,
+        icon:event.icon,
+        condition:event.weather,
+        wind:18,
+        humidity:62,
+        feels:event.temp - 2
+      });
+      showToast(`${event.label}: ${event.city}, ${event.country} · демо-метка`);
+    }
+
+    function renderEvents() {
+      const filtered = events.filter(event => selectedFilter === "all" || event.type === selectedFilter);
+      $("eventCount").textContent = String(filtered.length).padStart(2, "0");
+      $("eventsList").innerHTML = filtered.length
+        ? filtered.map(event => `
+          <div class="event" data-event="${events.indexOf(event)}" tabindex="0">
+            <div class="event-icon">${event.icon}</div>
+            <div>
+              <div class="event-name">${event.label}</div>
+              <div class="event-place">${event.place}</div>
+            </div>
+            <span class="event-tag">${event.severity}</span>
+          </div>
+        `).join("")
+        : '<div class="empty-state">В этом фильтре пока нет событий.</div>';
+
+      document.querySelectorAll(".event").forEach(row => {
+        const openEvent = () => focusEvent(events[Number(row.dataset.event)]);
+        row.addEventListener("click", openEvent);
+        row.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") openEvent();
+        });
+      });
+    }
+
+    document.querySelectorAll(".filter-btn").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        selectedFilter = button.dataset.filter;
+        renderEvents();
+        updateMarkers();
+      });
+    });
+
+    $("searchForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const query = $("citySearch").value.trim().toLocaleLowerCase("ru");
+      const location = locations[query];
+
+      if (location) {
+        setWeather(location);
+        showToast(`Показана демонстрационная погода для города ${location.name}`);
+      } else if (query) {
+        showToast("Город не найден. Попробуй: Астана, Алматы, Москва, Лондон или Токио.");
+      }
+    });
+
+    $("geoBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        showToast("Браузер не поддерживает определение местоположения.");
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          map.flyTo([lat, lng], 6);
+          setWeather({
+            name:"Твоё местоположение",
+            country:"по координатам устройства",
+            lat, lng,
+            temp:18,
+            icon:"🌤️",
+            condition:"Демо-погода",
+            wind:10,
+            humidity:50,
+            feels:17
+          });
+          showToast("Координаты найдены. Погода здесь демонстрационная.");
+        },
+        () => showToast("Не удалось получить координаты. Проверь разрешение браузера.")
+      );
+    });
+
+    $("soundBtn").addEventListener("click", () => {
+      soundOn = !soundOn;
+      $("soundBtn").textContent = soundOn ? "♫" : "♪";
+      $("soundBtn").style.color = soundOn ? "var(--purple)" : "";
+      showToast(soundOn ? "Звук интерфейса включён." : "Звук интерфейса выключен.");
+    });
+
+    // Источники настоящих картографических изображений.
+    // Если плитки одного источника не загружаются, пробуем следующий.
+    const tileProviders = [
+      {
+        name: "OpenStreetMap",
+        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        options: {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }
+      },
+      {
+        name: "CARTO",
+        url: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        options: {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        }
+      },
+      {
+        name: "Esri",
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        options: {
+          maxZoom: 19,
+          attribution: "Tiles &copy; Esri"
+        }
+      }
+    ];
+
+    map = L.map("map", {
+      zoomControl: false,
+      worldCopyJump: true
+    }).setView([20, 0], 2);
+
+    function showMapFallback(message) {
+      $("mapFallback").classList.add("visible");
+      $("fallbackMessage").textContent = message;
+    }
+
+    function loadTileProvider(index) {
+      currentTileProvider = index;
+      tileErrorCount = 0;
+
+      if (window.activeTileLayer) {
+        map.removeLayer(window.activeTileLayer);
+      }
+
+      if (index >= tileProviders.length) {
+        showMapFallback(
+          "Картографические серверы не ответили. Показана схема мира. Проверь интернет или открой страницу в другом браузере."
+        );
+        return;
+      }
+
+      $("mapFallback").classList.remove("visible");
+      const provider = tileProviders[index];
+      const layer = L.tileLayer(provider.url, provider.options);
+      window.activeTileLayer = layer;
+
+      layer.on("tileload", () => {
+        $("mapFallback").classList.remove("visible");
+        tileErrorCount = 0;
+      });
+
+      layer.on("tileerror", () => {
+        tileErrorCount++;
+        // Переключаем источник, если несколько картографических плиток подряд не загрузились.
+        if (tileErrorCount >= 4 && currentTileProvider === index) {
+          loadTileProvider(index + 1);
+        }
+      });
+
+      layer.addTo(map);
+    }
+
+    loadTileProvider(0);
+
+    markerLayer = L.layerGroup().addTo(map);
+
+    function updateMarkers() {
+      markerLayer.clearLayers();
+
+      const colors = {
+        storm: "#ff6c87",
+        tornado: "#a783ff",
+        tsunami: "#61deff"
+      };
+
+      events
+        .filter(event => selectedFilter === "all" || event.type === selectedFilter)
+        .forEach(event => {
+          const color = colors[event.type];
+          const marker = L.circleMarker([event.lat, event.lng], {
+            radius: 8,
+            color,
+            weight: 2,
+            fillColor: color,
+            fillOpacity: .75
+          }).addTo(markerLayer);
+
+          marker.bindPopup(
+            `<b>${event.icon} ${event.label}</b><br>${event.city}, ${event.country}<br><span>Демонстрационная метка · ${event.severity}</span>`
+          );
+
+          marker.on("click", () => {
+            setWeather({
+              name:event.city,
+              country:event.country,
+              lat:event.lat,
+              lng:event.lng,
+              temp:event.temp,
+              icon:event.icon,
+              condition:event.weather,
+              wind:18,
+              humidity:62,
+              feels:event.temp - 2
+            });
+          });
+        });
+    }
+
+    $("zoomIn").addEventListener("click", () => map.zoomIn());
+    $("zoomOut").addEventListener("click", () => map.zoomOut());
+    $("mapHome").addEventListener("click", () => map.setView([20, 0], 2));
+    $("worldBtn").addEventListener("click", () => map.setView([20, 0], 2));
+
+    $("spinBtn").addEventListener("click", () => {
+      if (!globe) return;
+      spinning = !spinning;
+      globe.controls().autoRotate = spinning;
+      $("spinBtn").textContent = spinning ? "Ⅱ Пауза" : "▶ Вращать";
+    });
+
+    $("resetGlobeBtn").addEventListener("click", () => {
+      if (globe) globe.pointOfView({ lat:16, lng:0, altitude:2.35 }, 900);
+      showToast("Вид глобуса сброшен.");
+    });
+
+    updateMarkers();
+    renderEvents();
+
+    if (window.Globe) {
+      globe = Globe()(document.getElementById("globe"))
+        .globeImageUrl("https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg")
+        .bumpImageUrl("https://unpkg.com/three-globe@2.31.0/example/img/earth-topology.png")
+        .backgroundColor("rgba(0,0,0,0)")
+        .showAtmosphere(true)
+        .atmosphereColor("#8870ff")
+        .atmosphereAltitude(.17)
+        .pointsData(events.map(event => ({
+          lat:event.lat,
+          lng:event.lng,
+          size:.45,
+          color:event.type === "storm" ? "#ff6c87" : event.type === "tornado" ? "#a783ff" : "#61deff",
+          label:`${event.label} · ${event.city}`
+        })))
+        .pointAltitude(.035)
+        .pointRadius(point => point.size)
+        .pointColor(point => point.color)
+        .pointLabel(point => point.label)
+        .onPointClick(point => {
+          const event = events.find(item => item.lat === point.lat && item.lng === point.lng);
+          if (event) focusEvent(event);
+        });
+
+      globe.controls().autoRotate = true;
+      globe.controls().autoRotateSpeed = .45;
+      globe.controls().enableDamping = true;
+      globe.pointOfView({ lat:16, lng:0, altitude:2.35 });
+
+      window.addEventListener("resize", () => {
+        const box = $("globe");
+        globe.width(box.clientWidth).height(box.clientHeight);
+        map.invalidateSize();
+      });
+    } else {
+      $("globe").innerHTML =
+        '<div style="padding:40px;color:#aeb5cb;text-align:center">Не удалось загрузить 3D-глобус. Проверь интернет и обнови страницу.</div>';
+    }
+
+    // Leaflet должен измерить размеры уже показанной карты.
+    setTimeout(() => map.invalidateSize(), 400);
+  </script>
+</body>
+</html>
